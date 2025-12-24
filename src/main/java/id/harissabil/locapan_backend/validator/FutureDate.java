@@ -5,7 +5,6 @@ import java.lang.annotation.*;
 import jakarta.validation.Payload;
 import jakarta.validation.Constraint;
 
-
 @Documented
 @Constraint(validatedBy = FutureDateValidator.class)
 @Retention(RetentionPolicy.RUNTIME)
@@ -17,6 +16,3 @@ public @interface FutureDate {
 
     String message() default "Date must be in the future";
 }
-
-
-
