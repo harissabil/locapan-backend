@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Email;
 
-
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
@@ -18,9 +17,9 @@ public class RegisterRequest {
     private String fullName;
     @NotBlank(message = "Full name is required")
 
-    private String phoneNumber;
     @Pattern(regexp = "^[+]?[0-9]{10,15}$", message = "Invalid phone number format")
     @NotBlank(message = "Phone number is required")
+    private String phoneNumber;
 
     @Pattern(
             message = "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, one number, and one special character",
@@ -28,15 +27,7 @@ public class RegisterRequest {
     @NotBlank(message = "Password is required")
     private String password;
 
-
     @Email(message = "Invalid email format")
     @NotBlank(message = "Email is required")
     private String email;
-
-
 }
-
-
-
-
-
