@@ -19,6 +19,7 @@ import id.harissabil.locapan_backend.util.TimeAgoFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -33,21 +34,32 @@ public class ListingService {
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
     private final AuthService authService;
+    private final BlobStorageService blobStorageService;
     private final DistanceCalculator distanceCalculator;
     private final TimeAgoFormatter timeAgoFormatter;
 
-    public ListingResponse createListing(CreateListingRequest request) {
+    public ListingResponse createListing(CreateListingRequest request, MultipartFile image) {
         User currentUser = authService.getCurrentUserEntity();
 
+        // Generate listing ID first
+        String listingId = UUID.randomUUID().toString();
+
+        // Handle image upload
+        List<String> imageUrls = new ArrayList<>();
+        if (image != null && !image.isEmpty()) {
+            String imageUrl = blobStorageService.uploadImage(image, currentUser.getId(), listingId);
+            imageUrls.add(imageUrl);
+        }
+
         Listing listing = Listing.builder()
-                .id(UUID.randomUUID().toString())
+                .id(listingId)
                 .userId(currentUser.getId())
                 .title(request.getTitle())
                 .description(request.getDescription())
                 .category(request.getCategory())
                 .quantity(request.getQuantity())
                 .expiryDate(request.getExpiryDate())
-                .imageUrls(request.getImageUrls() != null ? request.getImageUrls() : new ArrayList<>())
+                .imageUrls(imageUrls)
                 .location(Listing.Location.builder()
                         .latitude(request.getLocation().getLatitude())
                         .longitude(request.getLocation().getLongitude())
@@ -73,7 +85,7 @@ public class ListingService {
         return mapToListingResponse(listing);
     }
 
-    public ListingResponse updateListing(String id, UpdateListingRequest request) {
+    public ListingResponse updateListing(String id, UpdateListingRequest request, MultipartFile image) {
         User currentUser = authService.getCurrentUserEntity();
         Listing listing = listingRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
@@ -97,9 +109,19 @@ public class ListingService {
         if (request.getExpiryDate() != null) {
             listing.setExpiryDate(request.getExpiryDate());
         }
-        if (request.getImageUrls() != null) {
-            listing.setImageUrls(request.getImageUrls());
+
+        // Handle image upload
+        if (image != null && !image.isEmpty()) {
+            // Delete old images if they exist
+            if (listing.getImageUrls() != null && !listing.getImageUrls().isEmpty()) {
+                blobStorageService.deleteImages(listing.getImageUrls());
+            }
+
+            // Upload new image
+            String imageUrl = blobStorageService.uploadImage(image, currentUser.getId(), listing.getId());
+            listing.setImageUrls(List.of(imageUrl));
         }
+
         if (request.getLocation() != null) {
             Listing.Location location = listing.getLocation();
             if (request.getLocation().getLatitude() != null) {
@@ -128,6 +150,11 @@ public class ListingService {
 
         if (!listing.getUserId().equals(currentUser.getId())) {
             throw new ForbiddenException("You can only delete your own listings");
+        }
+
+        // Delete associated images from blob storage
+        if (listing.getImageUrls() != null && !listing.getImageUrls().isEmpty()) {
+            blobStorageService.deleteImages(listing.getImageUrls());
         }
 
         listing.setIsDeleted(true);
