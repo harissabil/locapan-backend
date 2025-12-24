@@ -1,5 +1,7 @@
 package id.harissabil.locapan_backend.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import id.harissabil.locapan_backend.dto.request.CreateListingRequest;
 import id.harissabil.locapan_backend.dto.request.UpdateListingRequest;
 import id.harissabil.locapan_backend.dto.response.ApiResponse;
@@ -12,13 +14,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/listings")
@@ -28,11 +35,27 @@ import java.util.List;
 public class ListingController {
 
     private final ListingService listingService;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
 
-    @PostMapping
-    @Operation(summary = "Create a new listing", description = "Create a new food listing")
-    public ResponseEntity<ApiResponse<ListingResponse>> createListing(@Valid @RequestBody CreateListingRequest request) {
-        ListingResponse response = listingService.createListing(request);
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Create a new listing", description = "Create a new food listing with image")
+    public ResponseEntity<ApiResponse<ListingResponse>> createListing(
+            @RequestPart("request") String requestJson,
+            @RequestPart(value = "image", required = false) MultipartFile image) throws JsonProcessingException {
+
+        CreateListingRequest request = objectMapper.readValue(requestJson, CreateListingRequest.class);
+
+        // Validate the request
+        Set<ConstraintViolation<CreateListingRequest>> violations = validator.validate(request);
+        if (!violations.isEmpty()) {
+            String errors = violations.stream()
+                    .map(ConstraintViolation::getMessage)
+                    .collect(Collectors.joining(", "));
+            throw new IllegalArgumentException("Validation failed: " + errors);
+        }
+
+        ListingResponse response = listingService.createListing(request, image);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Listing created successfully", response));
     }
@@ -44,12 +67,26 @@ public class ListingController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PutMapping("/{id}")
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Update listing", description = "Update a listing (owner only)")
     public ResponseEntity<ApiResponse<ListingResponse>> updateListing(
             @PathVariable String id,
-            @Valid @RequestBody UpdateListingRequest request) {
-        ListingResponse response = listingService.updateListing(id, request);
+            @RequestPart("request") String requestJson,
+            @RequestPart(value = "image", required = false) MultipartFile image) throws JsonProcessingException {
+
+        UpdateListingRequest request = objectMapper.readValue(requestJson, UpdateListingRequest.class);
+
+        // Validate the request
+        Set<ConstraintViolation<UpdateListingRequest>> violations = validator.validate(request);
+        if (!violations.isEmpty()) {
+            String errors = violations.stream()
+                    .map(ConstraintViolation::getMessage)
+                    .collect(Collectors.joining(", "));
+            throw new IllegalArgumentException("Validation failed: " + errors);
+        }
+
+        ListingResponse response = listingService.updateListing(id, request, image);
         return ResponseEntity.ok(ApiResponse.success("Listing updated successfully", response));
     }
 
