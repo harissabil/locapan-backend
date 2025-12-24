@@ -11,7 +11,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Data
 @Builder
@@ -32,8 +31,6 @@ public class UpdateListingRequest {
     @FutureDate(message = "Expiry date must be in the future")
     private LocalDateTime expiryDate;
 
-    @Size(max = 5, message = "Maximum 5 images allowed")
-    private List<String> imageUrls;
 
     @Valid
     private LocationRequest location;
