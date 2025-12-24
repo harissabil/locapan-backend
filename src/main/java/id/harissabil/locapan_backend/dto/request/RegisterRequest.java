@@ -14,8 +14,8 @@ import jakarta.validation.constraints.Email;
 @Data
 public class RegisterRequest {
 
-    private String fullName;
     @NotBlank(message = "Full name is required")
+    private String fullName;
 
     @Pattern(regexp = "^[+]?[0-9]{10,15}$", message = "Invalid phone number format")
     @NotBlank(message = "Phone number is required")
