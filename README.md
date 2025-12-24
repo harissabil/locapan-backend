@@ -21,7 +21,7 @@ Before running the project, make sure you have:
 
 Create a `.env` file or configure the following environment variables in your system:
 
-```properties
+```dotenv
 # Azure Cosmos DB
 COSMOS_URI=https://your-cosmos-account.documents.azure.com:443/
 COSMOS_KEY=your-cosmos-primary-key
